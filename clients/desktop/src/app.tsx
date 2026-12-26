@@ -9,7 +9,8 @@ import { GlassNavigation } from "./glass-navigation";
 import { WorkGlassUnderlay } from "./glass/underlay";
 import { nativeWindows, WindowCaption } from "./window-caption";
 import { WorkspaceSurface } from "./workspace-surface";
-import { IconArrowLeft, IconArrowRight } from "./toolbar-icons";
+import { ChatComposer, useChatDock } from "./chat-workspace";
+import { IconArrowLeft, IconArrowRight, IconArrowUp, IconPlus } from "./toolbar-icons";
 import { browserPreview, createWork, executionRecord, firstMessage, intakeStatus, intakeTurn, listWorks, provisionWork, sendTurn, timeline, type ExecutionEvent, type FirstMessage, type IntakeStatus, type IntakeTurn, type Work } from "./work-api";
 
 type Draft = { text: string; sendId?: string };
@@ -97,7 +98,6 @@ export function App() {
   const dock = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const composer = useRef<HTMLTextAreaElement>(null);
-  const panelTrigger = useRef<HTMLButtonElement>(null);
   const panelClose = useRef<HTMLButtonElement>(null);
   const conversation = useRef<HTMLElement>(null);
   const selection = useRef(0);
@@ -245,19 +245,7 @@ export function App() {
     return () => { cancelled = true; clearInterval(timer); };
   }, [selected, page, refreshAttempt]);
 
-  useLayoutEffect(() => {
-    const view = transcript.current, body = content.current, bottom = dock.current;
-    if (!view || !body || !bottom) return;
-    const update = () => {
-      view.style.setProperty("--dock-height", `${bottom.offsetHeight}px`);
-      if (pinned.current) view.scrollTop = view.scrollHeight;
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(body);
-    observer.observe(bottom);
-    return () => observer.disconnect();
-  }, [selected, page]);
+  useChatDock(page === "chat", transcript, content, dock, pinned);
 
   useLayoutEffect(() => {
     const input = composer.current;
@@ -286,7 +274,7 @@ export function App() {
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [panel]);
-  function closePanel() { setPanel(false); requestAnimationFrame(() => panelTrigger.current?.focus()); }
+  function closePanel() { setPanel(false); requestAnimationFrame(() => conversation.current?.focus()); }
   function openPanel() { setPanel(true); requestAnimationFrame(() => panelClose.current?.focus()); }
 
   async function send() {
@@ -416,7 +404,6 @@ export function App() {
                 )}
                 {!active && <div className="welcome-card"><p>What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}
               </div>
-              <button ref={panelTrigger} className="text-button sr-only" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide engagement details" : "Show engagement details"} aria-expanded={panel}>{panel ? "Hide details" : "Details"}</button>
             </header>
             <section ref={conversation} className="desktop-conversation" tabIndex={-1} aria-label="Decepticon engagement conversation">
               <h1 className="sr-only">{active?.title ?? "New engagement"}</h1>
@@ -431,21 +418,19 @@ export function App() {
                 </div>
               </div>
               <div ref={dock} className="composer-dock">
-                <form className="composer" onSubmit={event => { event.preventDefault(); void send(); }}>
-                  <WorkGlassUnderlay radius={24} surface="panel" />
-                  <textarea ref={composer} aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={2} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
-                  <div className="composer-bottom">
-                    <button type="button" className="composer-plus" aria-label="Focus message" onClick={() => composer.current?.focus()}>+</button>
-                    <ComposerExecutionMode />
-                    <ComposerModelPicker
-                      disabled={busy || loading || loadFailed}
-                      configured={status?.configured ?? null}
-                      onOpenSettings={() => showPage("settings")}
-                    />
-                    <span className="desktop-composer-space" aria-hidden="true" />
-                    <button type="submit" className="desktop-composer-action" data-action="send" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}>↑</button>
-                  </div>
-                </form>
+                <ChatComposer desktop onSend={() => void send()} input={
+                  <textarea ref={composer} data-slot="input-group-control" aria-label="Message Decepticon" placeholder="Message Decepticon…" rows={1} value={draft.text} onChange={event => updateDraft({ text: event.target.value })} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} />
+                }>
+                  <button type="button" className="desktop-composer-icon" aria-label="Focus message" onClick={() => composer.current?.focus()}><IconPlus /></button>
+                  <ComposerExecutionMode />
+                  <ComposerModelPicker
+                    disabled={busy || loading || loadFailed}
+                    configured={status?.configured ?? null}
+                    onOpenSettings={() => showPage("settings")}
+                  />
+                  <span className="desktop-composer-space" aria-hidden="true" />
+                  <button type="submit" className="desktop-composer-action" data-action="send" aria-label="Send message" disabled={!draft.text.trim() || busy || loading || loadFailed}><IconArrowUp /></button>
+                </ChatComposer>
                 {error && <p role="alert" className="error">{error}{loadFailed && <button type="button" onClick={() => { setLoading(true); setError(""); setLoadAttempt(value => value + 1); }}>Retry loading works</button>}</p>}
               </div>
             </section>
