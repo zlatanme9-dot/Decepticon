@@ -407,11 +407,11 @@ export function App() {
                   <button type="button" className="identity-back" aria-label="Back" disabled={!canGoBack} onClick={() => navigateHistory(-1)}>‹</button>
                   <CompanionAvatar size={168} label="Decepticon" />
                 </div>
-                {!active && <div className="welcome-card"><p>What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}
-                <div className="desktop-identity-labels" data-paw-rest="">
+                <div className="desktop-identity-labels">
                   <span className="desktop-identity-name">Decepticon</span>
                   <span className="desktop-presence sr-only" role="status">{presence}</span>
                 </div>
+                {!active && <div className="welcome-card"><p>What would you like to assess? Tell Decepticon about an authorized engagement. Your first message creates local work.</p></div>}
               </div>
               <button ref={panelTrigger} className="text-button sr-only" onClick={() => panel ? closePanel() : openPanel()} aria-label={panel ? "Hide engagement details" : "Show engagement details"} aria-expanded={panel}>{panel ? "Hide details" : "Details"}</button>
             </header>
